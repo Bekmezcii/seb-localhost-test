@@ -10,10 +10,14 @@ $html = @'
  iframe{width:100%;height:230px;border:2px solid #446;margin-top:8px}
  iframe.big{height:420px}
 </style></head><body>
-<h2>Yerel sayfa (http://127.0.0.1:47400) &middot; deney surumu v3</h2>
+<h2>Yerel sayfa (http://127.0.0.1:47400) &middot; deney surumu v4</h2>
 <p>S1. <button onclick="s1()">Yerel sayfadan yardimciya istek</button> <span id="s1"></span></p>
 <style>iframe.frame{height:300px}</style>
 <iframe class="frame" src="https://bekmezcii.github.io/seb-localhost-test/spike-frame.html?v=3"></iframe>
+<p>S7. Sunucunun verdigi cerez cercevede saklaniyor mu? <button onclick="s7()">S7'yi baslat</button> <span id="s7"></span></p>
+<iframe id="s7set" class="frame" style="height:120px"></iframe>
+<p>S7 kontrol cercevesi (sunucunun gordugu cerezler):</p>
+<iframe id="s7see" class="frame" style="height:160px"></iframe>
 <p>S4. AITutor sinav sayfasi cercevede aciliyor mu? (Giris istemesi normal; bos/hata sayfasi olmamali)</p>
 <iframe class="big" src="https://aitutor.academy/exam/7"></iframe>
 <script>
@@ -32,6 +36,28 @@ async function s1() {
   const el = document.getElementById("s1"); el.textContent = "...";
   const d = await probe();
   el.innerHTML = d.ok ? '<span class="ok">ULASTI</span> (' + d.detail + ')' : '<span class="bad">ENGELLENDI</span> (' + d.detail + ')';
+}
+
+async function s7() {
+  const el = document.getElementById("s7"); el.textContent = "...";
+  const ck = (v) => "Set-Cookie=" + encodeURIComponent(v);
+  const url = "https://httpbin.org/response-headers?" +
+    ck("s7part=1; Secure; SameSite=None; Partitioned; Path=/; Max-Age=600") + "&" +
+    ck("s7none=1; Secure; SameSite=None; Path=/; Max-Age=600") + "&" +
+    ck("s7lax=1; Secure; SameSite=Lax; Path=/; Max-Age=600");
+  const f = document.getElementById("s7set");
+  const loaded = new Promise((res) => { f.onload = res; setTimeout(res, 8000); });
+  f.src = url; await loaded;
+  document.getElementById("s7see").src = "https://httpbin.org/cookies?ts=" + Date.now();
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), 8000);
+  try {
+    const r = await fetch("https://httpbin.org/cookies", { credentials: "include", cache: "no-store", signal: c.signal });
+    const k = (await r.json()).cookies || {};
+    const v = (n) => k[n] ? '<span class="ok">VAR</span>' : '<span class="bad">YOK</span>';
+    el.innerHTML = "Partitioned: " + v("s7part") + " &middot; None: " + v("s7none") + " &middot; Lax: " + v("s7lax");
+  } catch (e) {
+    el.innerHTML = '<span class="bad">OLCULEMEDI</span> (' + (e && e.name) + ') - alttaki kontrol cercevesine bak: s7part / s7none yaziyor mu?';
+  } finally { clearTimeout(t); }
 }
 window.addEventListener("message", async (e) => {
   if (e.origin !== "https://bekmezcii.github.io" || !e.data || e.data.type !== "probe") return;
