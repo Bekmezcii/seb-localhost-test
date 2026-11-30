@@ -1,4 +1,5 @@
 # B yolu deneyi: yerel sayfa (http://127.0.0.1:47400/) internetteki sayfayi cercevede acar.
+# v5: /exam/{id}?t=TOKEN sinavi start-framed ile cercevede acar (Faz 7 - Adim 7.1, S8).
 # Yonetici PowerShell'de calistir. Durdurmak icin pencereyi kapat (ya da Ctrl+C).
 $html = @'
 <!doctype html>
@@ -10,7 +11,7 @@ $html = @'
  iframe{width:100%;height:230px;border:2px solid #446;margin-top:8px}
  iframe.big{height:420px}
 </style></head><body>
-<h2>Yerel sayfa (http://127.0.0.1:47400) &middot; deney surumu v4</h2>
+<h2>Yerel sayfa (http://127.0.0.1:47400) &middot; deney surumu v5</h2>
 <p>S1. <button onclick="s1()">Yerel sayfadan yardimciya istek</button> <span id="s1"></span></p>
 <style>iframe.frame{height:300px}</style>
 <iframe class="frame" src="https://bekmezcii.github.io/seb-localhost-test/spike-frame.html?v=3"></iframe>
@@ -67,6 +68,30 @@ window.addEventListener("message", async (e) => {
 </script></body></html>
 '@
 $bytes = [Text.Encoding]::UTF8.GetBytes($html)
+$examHtml = @'
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>Spike sinav cercevesi</title>
+<style>
+ html,body{margin:0;height:100%;font-family:system-ui,sans-serif}
+ #bar{height:28px;line-height:28px;padding:0 10px;font-size:13px;background:#223;color:#fff}
+ iframe{display:block;width:100%;height:calc(100% - 28px);border:0}
+</style></head><body>
+<div id="bar"></div>
+<iframe id="exam" allow="fullscreen"></iframe>
+<script>
+// Adim 7.1 (S8): SEB bu sayfayi test .seb'in Start URL'iyle acar:
+//   http://127.0.0.1:47400/exam/{id}?t=TOKEN   (TOKEN: Chrome'daki Open in Safe Exam Browser)
+// Sinav cercevede https://aitutor.academy/exam/{id}/start-framed?t=TOKEN ile acilir.
+const id = location.pathname.split("/")[2];
+const t = new URLSearchParams(location.search).get("t");
+const src = "https://aitutor.academy/exam/" + encodeURIComponent(id) +
+  (t ? "/start-framed?t=" + encodeURIComponent(t) : "");
+document.getElementById("bar").textContent =
+  "Yerel cerceve v5 (S8) - sinav " + id + " - token: " + (t ? "VAR" : "YOK (cerceve oturumsuz acilir)");
+document.getElementById("exam").src = src;
+</script></body></html>
+'@
+$examBytes = [Text.Encoding]::UTF8.GetBytes($examHtml)
 $l = New-Object System.Net.HttpListener
 $l.Prefixes.Add('http://127.0.0.1:47400/')
 $l.Start()
@@ -75,11 +100,15 @@ while ($l.IsListening) {
   $c = $l.GetContext()
   try {
     $c.Response.ContentType = 'text/html; charset=utf-8'
-    if ($c.Request.Url.AbsolutePath -ne '/') {
+    $path = $c.Request.Url.AbsolutePath
+    $body = $null
+    if ($path -eq '/') { $body = $bytes }
+    elseif ($path -match '^/exam/\d+$') { $body = $examBytes }
+    if ($null -eq $body) {
       $c.Response.StatusCode = 404
     } else {
-      $c.Response.ContentLength64 = $bytes.Length
-      if ($c.Request.HttpMethod -ne 'HEAD') { $c.Response.OutputStream.Write($bytes, 0, $bytes.Length) }
+      $c.Response.ContentLength64 = $body.Length
+      if ($c.Request.HttpMethod -ne 'HEAD') { $c.Response.OutputStream.Write($body, 0, $body.Length) }
     }
   } catch {
     Write-Host ("Istek hatasi (onemsiz): " + $_.Exception.Message) -ForegroundColor Yellow
