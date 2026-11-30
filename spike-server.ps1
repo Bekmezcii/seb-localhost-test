@@ -10,13 +10,12 @@ $html = @'
  iframe{width:100%;height:230px;border:2px solid #446;margin-top:8px}
  iframe.big{height:420px}
 </style></head><body>
-<h2>Yerel sayfa (http://127.0.0.1:47400)</h2>
+<h2>Yerel sayfa (http://127.0.0.1:47400) &middot; deney surumu v3</h2>
 <p>S1. <button onclick="s1()">Yerel sayfadan yardimciya istek</button> <span id="s1"></span></p>
-<iframe src="https://bekmezcii.github.io/seb-localhost-test/spike-frame.html"></iframe>
+<style>iframe.frame{height:300px}</style>
+<iframe class="frame" src="https://bekmezcii.github.io/seb-localhost-test/spike-frame.html?v=3"></iframe>
 <p>S4. AITutor sinav sayfasi cercevede aciliyor mu? (Giris istemesi normal; bos/hata sayfasi olmamali)</p>
 <iframe class="big" src="https://aitutor.academy/exam/7"></iframe>
-<p>S5. Cercevedeki isteklere SEB basligi ekleniyor mu? Asagida <b>X-Safeexambrowser-Configkeyhash</b> satiri var mi?</p>
-<iframe class="big" src="https://httpbin.org/headers"></iframe>
 <script>
 const H = "http://127.0.0.1:47321/v1/info";
 async function probe() {
