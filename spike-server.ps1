@@ -47,7 +47,17 @@ $l.Start()
 Write-Host 'Yerel sayfa hazir: http://127.0.0.1:47400/  (kapatmak icin pencereyi kapat)' -ForegroundColor Green
 while ($l.IsListening) {
   $c = $l.GetContext()
-  $c.Response.ContentType = 'text/html; charset=utf-8'
-  $c.Response.OutputStream.Write($bytes, 0, $bytes.Length)
-  $c.Response.Close()
+  try {
+    $c.Response.ContentType = 'text/html; charset=utf-8'
+    if ($c.Request.Url.AbsolutePath -ne '/') {
+      $c.Response.StatusCode = 404
+    } else {
+      $c.Response.ContentLength64 = $bytes.Length
+      if ($c.Request.HttpMethod -ne 'HEAD') { $c.Response.OutputStream.Write($bytes, 0, $bytes.Length) }
+    }
+  } catch {
+    Write-Host ("Istek hatasi (onemsiz): " + $_.Exception.Message) -ForegroundColor Yellow
+  } finally {
+    try { $c.Response.Close() } catch {}
+  }
 }
