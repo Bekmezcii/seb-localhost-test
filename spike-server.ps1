@@ -1,5 +1,5 @@
 # B yolu deneyi: yerel sayfa (http://127.0.0.1:47400/) internetteki sayfayi cercevede acar.
-# v6: /exam/{id}?t=TOKEN sinavi start-framed ile cercevede acar (Faz 7 - Adim 7.1, S8).
+# v7: /exam/{id}?t=TOKEN sinavi start-framed ile cercevede acar (Faz 7 - Adim 7.1, S8).
 # Yonetici PowerShell'de calistir. Durdurmak icin pencereyi kapat (ya da Ctrl+C).
 $html = @'
 <!doctype html>
@@ -11,7 +11,7 @@ $html = @'
  iframe{width:100%;height:230px;border:2px solid #446;margin-top:8px}
  iframe.big{height:420px}
 </style></head><body>
-<h2>Yerel sayfa (http://127.0.0.1:47400) &middot; deney surumu v6</h2>
+<h2>Yerel sayfa (http://127.0.0.1:47400) &middot; deney surumu v7</h2>
 <p>S1. <button onclick="s1()">Yerel sayfadan yardimciya istek</button> <span id="s1"></span></p>
 <style>iframe.frame{height:300px}</style>
 <iframe class="frame" src="https://bekmezcii.github.io/seb-localhost-test/spike-frame.html?v=3"></iframe>
@@ -87,7 +87,7 @@ const t = new URLSearchParams(location.search).get("t");
 const src = "https://aitutor.academy/exam/" + encodeURIComponent(id) +
   (t ? "/start-framed?t=" + encodeURIComponent(t) : "");
 document.getElementById("bar").textContent =
-  "Yerel cerceve v6 (S8) - sinav " + id + " - token: " + (t ? "VAR" : "YOK (cerceve oturumsuz acilir)");
+  "Yerel cerceve v7 (S8) - sinav " + id + " - token: " + (t ? "VAR" : "YOK (cerceve oturumsuz acilir)");
 document.getElementById("exam").src = src;
 // Sunucuya girilen Config Key (sinav 9'un test .seb'i). SEB'in bu sayfa icin verdigi
 // hash ile karsilastirilir: ESLESTI ise anahtar dogru hesaplanmis demektir.
@@ -102,8 +102,11 @@ async function ckCheck() {
   const mine = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
   bar.textContent += " - Config Key: " + (sent && sent.toLowerCase() === mine ? "ESLESTI" : "ESLESMEDI (" + sent.slice(0, 12) + ")");
 }
-const sebApi = window.SafeExamBrowser;
-if (sebApi && sebApi.security && sebApi.security.updateKeys) sebApi.security.updateKeys(ckCheck); else ckCheck();
+// SEB sayfaya JS API'yi eszamansiz ekler: 5 sn'ye kadar bekle.
+(function waitApi(n) {
+  if (window.SafeExamBrowser || n >= 50) { ckCheck(); return; }
+  setTimeout(() => waitApi(n + 1), 100);
+})(0);
 </script></body></html>
 '@
 $examBytes = [Text.Encoding]::UTF8.GetBytes($examHtml)
