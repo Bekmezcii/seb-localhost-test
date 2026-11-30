@@ -15,6 +15,7 @@
 <p>S3. <button onclick="writeCookies()">1) Çerez yaz</button>
    <button onclick="location.reload()">2) Çerçeveyi yenile</button>
    <button onclick="readCookies()">3) Çerezi oku</button> <span id="s3"></span></p>
+<p>S6. SEB JS API bu çerçevede: <span id="s6"></span></p>
 <script>
 let pending = null;
 window.addEventListener("message", (e) => {
@@ -45,6 +46,16 @@ function readCookies() {
     " · None: " + (has("spike_none") ? '<span class="ok">VAR</span>' : '<span class="bad">YOK</span>') +
     " · Lax: " + (has("spike_lax") ? '<span class="ok">VAR</span>' : '<span class="bad">YOK</span>');
 }
+(function(){
+  const el = document.getElementById("s6");
+  const show = () => {
+    const a = window.SafeExamBrowser;
+    el.innerHTML = a && a.security && a.security.configKey
+      ? '<span class="ok">VAR</span> (sürüm ' + a.version + ', configKey ' + a.security.configKey.slice(0, 12) + '…)'
+      : '<span class="bad">YOK</span>';
+  };
+  show(); setTimeout(show, 1500);
+})();
 </script>
 </body>
 </html>
