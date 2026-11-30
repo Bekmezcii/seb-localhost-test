@@ -10,12 +10,13 @@
 </style>
 </head>
 <body>
-<b>Bu kutu internetteki sayfa (bekmezcii.github.io), yerel sayfanın içinde çerçevede.</b>
+<b>Bu kutu internetteki sayfa (bekmezcii.github.io), yerel sayfanın içinde çerçevede. Deney sürümü v3.</b>
 <p>S2. <button onclick="relay()">İmzayı yerel sayfadan iste</button> <span id="s2"></span></p>
 <p>S3. <button onclick="writeCookies()">1) Çerez yaz</button>
    <button onclick="location.reload()">2) Çerçeveyi yenile</button>
    <button onclick="readCookies()">3) Çerezi oku</button> <span id="s3"></span></p>
-<p>S6. SEB JS API bu çerçevede: <span id="s6"></span></p>
+<p>S5. Bu çerçevenin isteklerinde SEB başlığı (Config Key) var mı? <span id="s5">…</span></p>
+<p>S6. SEB JS API bu çerçevede var mı? <span id="s6">…</span></p>
 <script>
 let pending = null;
 window.addEventListener("message", (e) => {
@@ -46,6 +47,18 @@ function readCookies() {
     " · None: " + (has("spike_none") ? '<span class="ok">VAR</span>' : '<span class="bad">YOK</span>') +
     " · Lax: " + (has("spike_lax") ? '<span class="ok">VAR</span>' : '<span class="bad">YOK</span>');
 }
+(async function(){
+  const el = document.getElementById("s5");
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), 8000);
+  try {
+    const r = await fetch("https://httpbin.org/headers", { cache: "no-store", signal: c.signal });
+    const h = (await r.json()).headers || {};
+    const has = Object.keys(h).some(k => k.toLowerCase() === "x-safeexambrowser-configkeyhash");
+    el.innerHTML = has ? '<span class="ok">VAR</span>' : '<span class="bad">YOK</span> (beklenen: B yolunda başlık gelmez)';
+  } catch (e) {
+    el.innerHTML = '<span class="bad">ÖLÇÜLEMEDİ</span> (' + (e && e.name) + ')';
+  } finally { clearTimeout(t); }
+})();
 (function(){
   const el = document.getElementById("s6");
   const show = () => {
