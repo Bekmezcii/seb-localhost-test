@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Spike çerçeve (internet sayfası)</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 12px; background: #f7f7ff; }
+  button { font-size: 15px; padding: 6px 12px; margin: 3px 0; }
+  .ok { color: #106b10; font-weight: 600; } .bad { color: #b00020; font-weight: 600; }
+</style>
+</head>
+<body>
+<b>Bu kutu internetteki sayfa (bekmezcii.github.io), yerel sayfanın içinde çerçevede.</b>
+<p>S2. <button onclick="relay()">İmzayı yerel sayfadan iste</button> <span id="s2"></span></p>
+<p>S3. <button onclick="writeCookies()">1) Çerez yaz</button>
+   <button onclick="location.reload()">2) Çerçeveyi yenile</button>
+   <button onclick="readCookies()">3) Çerezi oku</button> <span id="s3"></span></p>
+<script>
+let pending = null;
+window.addEventListener("message", (e) => {
+  if (e.data && e.data.type === "probe-result" && pending) { pending(e.data); pending = null; }
+});
+function relay() {
+  const el = document.getElementById("s2");
+  el.textContent = "…";
+  const t = setTimeout(() => { el.innerHTML = '<span class="bad">CEVAP YOK</span> (yerel sayfa mesajı almadı)'; pending = null; }, 8000);
+  pending = (d) => {
+    clearTimeout(t);
+    el.innerHTML = d.ok ? '<span class="ok">ÇALIŞTI</span> (' + d.detail + ')'
+                        : '<span class="bad">ENGELLENDİ</span> (' + d.detail + ')';
+  };
+  window.parent.postMessage({ type: "probe" }, "*");
+}
+function writeCookies() {
+  document.cookie = "spike_part=1; Secure; SameSite=None; Partitioned; Path=/; Max-Age=600";
+  document.cookie = "spike_none=1; Secure; SameSite=None; Path=/; Max-Age=600";
+  document.cookie = "spike_lax=1; Secure; SameSite=Lax; Path=/; Max-Age=600";
+  document.getElementById("s3").textContent = "yazıldı, şimdi 2) ve 3)";
+}
+function readCookies() {
+  const c = document.cookie || "(boş)";
+  const has = (n) => c.includes(n + "=1");
+  document.getElementById("s3").innerHTML =
+    "Partitioned: " + (has("spike_part") ? '<span class="ok">VAR</span>' : '<span class="bad">YOK</span>') +
+    " · None: " + (has("spike_none") ? '<span class="ok">VAR</span>' : '<span class="bad">YOK</span>') +
+    " · Lax: " + (has("spike_lax") ? '<span class="ok">VAR</span>' : '<span class="bad">YOK</span>');
+}
+</script>
+</body>
+</html>
