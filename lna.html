@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEB → 127.0.0.1 deneyi</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 24px auto; padding: 0 16px; }
+  button { font-size: 16px; padding: 8px 14px; margin: 4px 0; cursor: pointer; }
+  .row { border: 1px solid #ccc; border-radius: 6px; padding: 10px 12px; margin: 10px 0; }
+  .ok { color: #106b10; font-weight: 600; }
+  .bad { color: #b00020; font-weight: 600; }
+  code { background: #f2f2f2; padding: 1px 4px; }
+  #ua { color: #555; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>SEB → 127.0.0.1:47321 deneyi</h1>
+<p id="ua"></p>
+<p><b>Not:</b> Yardımcı yalnız aitutor.academy'ye cevap verdiği için A ve B burada her durumda ENGELLENDİ görünür; asıl karar C, D ve E'de. A ve B'nin yardımcıya ulaşıp ulaşmadığı Olay Görüntüleyicisi'nde "rejected" kaydı olarak görünür.</p>
+<p>Her düğmeye bir kez bas, sonucu yaz. <b>ULAŞTI</b> = istek yardımcıya gitti. <b>ENGELLENDİ</b> = tarayıcı isteği göndermedi ya da cevabı okuyamadı.</p>
+
+<div class="row">
+  <b>A.</b> Bugünkü yöntem: POST <code>/v1/sign</code> (CORS)<br>
+  <button onclick="run('a')">A'yı dene</button> <span id="a"></span>
+</div>
+<div class="row">
+  <b>B.</b> A + <code>targetAddressSpace: "loopback"</code><br>
+  <button onclick="run('b')">B'yi dene</button> <span id="b"></span>
+</div>
+<div class="row">
+  <b>C.</b> GET <code>/v1/info</code>, <code>no-cors</code> (cevap okunmaz, yalnız isteğin çıkıp çıkmadığı görülür)<br>
+  <button onclick="run('c')">C'yi dene</button> <span id="c"></span>
+</div>
+<div class="row">
+  <b>D.</b> C + <code>targetAddressSpace: "loopback"</code><br>
+  <button onclick="run('d')">D'yi dene</button> <span id="d"></span>
+</div>
+<div class="row">
+  <b>E.</b> Sayfa geçişi: bu sekme <code>http://127.0.0.1:47321/v1/info</code> adresine gider.<br>
+  Yardımcının boş ya da "403" sayfası görünürse <b>ULAŞTI</b>. "Bu siteye ulaşılamıyor" / engellendi sayfası görünürse <b>ENGELLENDİ</b>. Sonra geri dön.<br>
+  <button onclick="location.href='http://127.0.0.1:47321/v1/info'">E'yi dene</button>
+</div>
+
+<script>
+const H = "http://127.0.0.1:47321";
+document.getElementById("ua").textContent = navigator.userAgent;
+const CH = "aaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbb";
+function opts(kind) {
+  if (kind === "a" || kind === "b") {
+    const o = { method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ challenge: CH }), cache: "no-store" };
+    if (kind === "b") o.targetAddressSpace = "loopback";
+    return [H + "/v1/sign", o];
+  }
+  const o = { mode: "no-cors", cache: "no-store" };
+  if (kind === "d") o.targetAddressSpace = "loopback";
+  return [H + "/v1/info", o];
+}
+async function run(kind) {
+  const el = document.getElementById(kind);
+  el.textContent = "…";
+  const [url, o] = opts(kind);
+  const t0 = performance.now();
+  try {
+    const r = await fetch(url, o);
+    const ms = Math.round(performance.now() - t0);
+    const extra = r.type === "opaque" ? "opaque" : "HTTP " + r.status;
+    el.innerHTML = '<span class="ok">ULAŞTI</span> (' + extra + ", " + ms + " ms)";
+  } catch (e) {
+    const ms = Math.round(performance.now() - t0);
+    el.innerHTML = '<span class="bad">ENGELLENDİ</span> (' + (e && e.message) + ", " + ms + " ms)";
+  }
+}
+</script>
+</body>
+</html>
