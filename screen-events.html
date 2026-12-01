@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Screen events test</title>
+<!--
+  Test page, no sign-in, nothing sent to the server.
+  It records every signal the browser gives a page while the student takes a
+  screenshot, opens an AI assistant over it, switches desktops, and so on, and
+  shows whether the exam page's leave rule (blur or hidden, then still away
+  after 500 ms) would have paused the exam. The log stays in this browser
+  (localStorage) and is copied or shared by hand.
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #677086;
+    --line: #dde1e8; --accent: #2a5bd7; --warn: #b42318; --warn-bg: #fdecea;
+    --ok: #0e7a3c; --ok-bg: #e7f6ec; --note-bg: #fff6dd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --card: #1b2029; --text: #e6e9ef; --muted: #98a1b3;
+      --line: #2c3340; --accent: #7aa2ff; --warn: #ff8a80; --warn-bg: #3a1d1d;
+      --ok: #6fd69a; --ok-bg: #17301f; --note-bg: #3a321a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 4px 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  ol.steps { margin: 0; padding-left: 20px; }
+  ol.steps li { margin: 2px 0; }
+  .q { font-size: 16px; }
+  .q p { margin: 0 0 8px; }
+  .q label { display: block; padding: 6px 0; }
+  .status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pill {
+    display: inline-block; padding: 4px 10px; border-radius: 999px;
+    font-weight: 600; font-size: 14px; border: 1px solid var(--line);
+  }
+  .pill.on { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+  .pill.away { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+  .verdict { font-size: 16px; font-weight: 600; margin-top: 10px; }
+  .verdict.yes { color: var(--ok); }
+  .verdict.no { color: var(--warn); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    font: inherit; padding: 9px 14px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--card); color: var(--text);
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .counts { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+  .counts span { border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; }
+  .counts span.none { color: var(--muted); }
+  #log { list-style: none; margin: 0; padding: 0; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+  #log li { padding: 4px 2px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; }
+  #log li .t { color: var(--muted); white-space: nowrap; }
+  #log li .k { font-weight: 600; white-space: nowrap; }
+  #log li .d { color: var(--muted); word-break: break-word; }
+  #log li.hot .k { color: var(--warn); }
+  #log li.note { background: var(--note-bg); }
+  #log li.pause { background: var(--warn-bg); }
+  .env { font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); word-break: break-word; }
+  #toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+    background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px;
+    font-size: 14px; display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Screen events test</h1>
+  <p class="sub">Records what this browser tells a web page while you take a screenshot or open an AI assistant over it. Nothing is sent anywhere; the log stays on this device until you copy it.</p>
+
+  <section class="card">
+    <h2>How to test</h2>
+    <ol class="steps">
+      <li>Tap <b>Start test</b>.</li>
+      <li>Do the trick exactly as a student would (screenshot, Circle to Search, Gemini, ChatGPT, switching desktops…).</li>
+      <li>Ask the assistant the question below, read the answer, come back to this page.</li>
+      <li>Tap <b>Copy log</b> (or <b>Share log</b>) and send it.</li>
+    </ol>
+  </section>
+
+  <section class="card q" id="question">
+    <h2>Sample question</h2>
+    <p>Which sorting algorithm has a worst-case time complexity of O(n log n)?</p>
+    <label><input type="radio" name="q1"> Quick sort</label>
+    <label><input type="radio" name="q1"> Merge sort</label>
+    <label><input type="radio" name="q1"> Bubble sort</label>
+    <label><input type="radio" name="q1"> Insertion sort</label>
+  </section>
+
+  <section class="card">
+    <h2>Right now</h2>
+    <div class="status">
+      <span class="pill" id="statePill">Not started</span>
+      <span class="pill" id="timePill">0.0 s</span>
+    </div>
+    <div class="verdict" id="verdict"></div>
+  </section>
+
+  <section class="card">
+    <div class="buttons">
+      <button class="primary" id="startBtn">Start test</button>
+      <input id="noteInput" placeholder="Note, e.g. took screenshot" style="font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);flex:1 1 180px">
+      <button id="noteBtn">Add note</button>
+      <button id="copyBtn">Copy log</button>
+      <button id="shareBtn" hidden>Share log</button>
+      <button id="clearBtn">Clear</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Signals seen</h2>
+    <div class="counts" id="counts"></div>
+  </section>
+
+  <section class="card">
+    <h2>Log (newest first)</h2>
+    <ul id="log"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Device</h2>
+    <div class="env" id="env"></div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const STORE = "aitutor-screen-events-v1";
+  const MAX_ROWS = 3000;
+  // Same rule as the exam page (mock-exam-taking-page.tsx, LEAVE_TOLERANCE_MS).
+  const LEAVE_TOLERANCE_MS = 500;
+  const TIMER_STEP_MS = 100;
+  const TIMER_GAP_MS = 400;
+  const FRAME_GAP_MS = 250;
+
+  // Signals that would matter for catching a student.
+  const HOT = new Set([
+    "visibility:hidden", "blur", "hasFocus:false", "pagehide", "freeze",
+    "timers-paused", "frames-paused", "occluded", "pointercancel",
+    "touchcancel", "resize", "viewport", "screenshot-key", "copy",
+    "fullscreen", "dpr", "orientation", "offline",
+  ]);
+
+  const $ = (id) => document.getElementById(id);
+  const fmtClock = (ms) => {
+    const d = new Date(ms);
+    const p = (n, w = 2) => String(n).padStart(w, "0");
+    return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
+  };
+
+  let state = load();
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE);
+      if (raw) {
+        const s = JSON.parse(raw);
+        if (s && Array.isArray(s.rows)) return s;
+      }
+    } catch (_) { /* fresh start */ }
+    return { startedAt: null, rows: [], pauses: 0 };
+  }
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (_) { /* full or blocked */ }
+  }
+
+  const env = () => {
+    const ua = navigator.userAgent;
+    const vv = window.visualViewport;
+    return [
+      `ua: ${ua}`,
+      `platform: ${navigator.userAgentData ? JSON.stringify(navigator.userAgentData.brands.map((b) => b.brand + " " + b.version)) + " " + navigator.userAgentData.platform + (navigator.userAgentData.mobile ? " mobile" : "") : navigator.platform}`,
+      `screen: ${screen.width}x${screen.height} @${window.devicePixelRatio}`,
+      `window: ${innerWidth}x${innerHeight}` + (vv ? `, viewport ${Math.round(vv.width)}x${Math.round(vv.height)}` : ""),
+      `standalone: ${matchMedia("(display-mode: standalone)").matches}`,
+      `intersection-v2: ${"isVisible" in (window.IntersectionObserverEntry ? IntersectionObserverEntry.prototype : {})}`,
+      `page: ${location.href}`,
+    ].join("\n");
+  };
+
+  // ---------- log ----------
+  function add(kind, detail, cls) {
+    const now = Date.now();
+    const row = {
+      at: now,
+      rel: state.startedAt ? (now - state.startedAt) / 1000 : null,
+      kind,
+      detail: detail || "",
+      cls: cls || (HOT.has(kind) ? "hot" : ""),
+    };
+    state.rows.push(row);
+    if (state.rows.length > MAX_ROWS) state.rows.splice(0, state.rows.length - MAX_ROWS);
+    save();
+    renderRow(row, true);
+    renderCounts();
+  }
+
+  function renderRow(row, prepend) {
+    const li = document.createElement("li");
+    if (row.cls) li.className = row.cls;
+    const t = document.createElement("span");
+    t.className = "t";
+    t.textContent = (row.rel === null ? "" : `+${row.rel.toFixed(2)}s `) + fmtClock(row.at);
+    const k = document.createElement("span");
+    k.className = "k";
+    k.textContent = row.kind;
+    const d = document.createElement("span");
+    d.className = "d";
+    d.textContent = row.detail;
+    li.append(t, k, d);
+    const log = $("log");
+    if (prepend) log.prepend(li); else log.append(li);
+  }
+
+  function renderAll() {
+    $("log").textContent = "";
+    for (let i = state.rows.length - 1; i >= 0; i--) renderRow(state.rows[i], false);
+    renderCounts();
+    renderVerdict();
+  }
+
+  function renderCounts() {
+    const watch = [
+      "blur", "focus", "hasFocus:false", "hasFocus:true",
+      "visibility:hidden", "visibility:visible", "pagehide", "pageshow",
+      "freeze", "resume", "timers-paused", "frames-paused", "occluded",
+      "visible-again", "resize", "viewport", "pointercancel", "touchcancel",
+      "screenshot-key", "copy", "orientation", "dpr", "fullscreen",
+    ];
+    const n = {};
+    for (const r of state.rows) n[r.kind] = (n[r.kind] || 0) + 1;
+    const box = $("counts");
+    box.textContent = "";
+    for (const k of watch) {
+      const s = document.createElement("span");
+      s.textContent = `${k}: ${n[k] || 0}`;
+      if (!n[k]) s.className = "none";
+      box.append(s);
+    }
+  }
+
+  function renderVerdict() {
+    const v = $("verdict");
+    if (!state.startedAt) { v.textContent = ""; v.className = "verdict"; return; }
+    if (state.pauses > 0) {
+      v.textContent = `The exam page would have paused the exam: YES (${state.pauses} time${state.pauses > 1 ? "s" : ""})`;
+      v.className = "verdict yes";
+    } else {
+      v.textContent = "The exam page would have paused the exam: NO (so far)";
+      v.className = "verdict no";
+    }
+  }
+
+  // ---------- the exam page's leave rule ----------
+  let away = false;
+  let leaveTimer = null;
+  function scheduleLeave(source) {
+    if (away || leaveTimer) return;
+    leaveTimer = setTimeout(() => {
+      leaveTimer = null;
+      if (document.hidden || !document.hasFocus()) {
+        away = true;
+        if (state.startedAt) {
+          state.pauses += 1;
+          add("EXAM-WOULD-PAUSE", `source=${source}`, "pause");
+          renderVerdict();
+        }
+      }
+    }, LEAVE_TOLERANCE_MS);
+  }
+  function onReturn() {
+    if (leaveTimer) clearTimeout(leaveTimer);
+    leaveTimer = null;
+    away = false;
+  }
+
+  // ---------- live status ----------
+  function renderPill() {
+    const pill = $("statePill");
+    if (!state.startedAt) { pill.textContent = "Not started"; pill.className = "pill"; return; }
+    const on = !document.hidden && document.hasFocus();
+    pill.textContent = on ? "Page has focus" : "Page lost focus";
+    pill.className = on ? "pill on" : "pill away";
+  }
+
+  // ---------- signals ----------
+  document.addEventListener("visibilitychange", () => {
+    add(`visibility:${document.visibilityState}`);
+    if (document.hidden) scheduleLeave("tab_hidden"); else onReturn();
+    renderPill();
+  });
+  window.addEventListener("blur", () => { add("blur"); scheduleLeave("window_blur"); renderPill(); });
+  window.addEventListener("focus", () => { add("focus"); onReturn(); renderPill(); });
+  window.addEventListener("pagehide", (e) => add("pagehide", `persisted=${e.persisted}`));
+  window.addEventListener("pageshow", (e) => add("pageshow", `persisted=${e.persisted}`));
+  document.addEventListener("freeze", () => add("freeze"));
+  document.addEventListener("resume", () => add("resume"));
+  window.addEventListener("beforeunload", () => add("beforeunload"));
+  window.addEventListener("online", () => add("online"));
+  window.addEventListener("offline", () => add("offline"));
+
+  window.addEventListener("resize", () => add("resize", `${innerWidth}x${innerHeight}`));
+  if (window.visualViewport) {
+    let vvLast = "";
+    const onVV = (e) => {
+      const vv = window.visualViewport;
+      const s = `${e.type} ${Math.round(vv.width)}x${Math.round(vv.height)} top=${Math.round(vv.offsetTop)} scale=${vv.scale.toFixed(2)}`;
+      if (s !== vvLast) { vvLast = s; add("viewport", s); }
+    };
+    window.visualViewport.addEventListener("resize", onVV);
+    window.visualViewport.addEventListener("scroll", onVV);
+  }
+  if (screen.orientation) {
+    screen.orientation.addEventListener("change", () => add("orientation", screen.orientation.type));
+  }
+  (function watchDpr() {
+    const mq = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    const h = () => { add("dpr", String(window.devicePixelRatio)); mq.removeEventListener("change", h); watchDpr(); };
+    mq.addEventListener("change", h);
+  })();
+  document.addEventListener("fullscreenchange", () => add("fullscreen", String(!!document.fullscreenElement)));
+
+  document.addEventListener("pointercancel", (e) => add("pointercancel", e.pointerType), true);
+  document.addEventListener("touchcancel", (e) => add("touchcancel", `touches=${e.touches.length}`), true);
+  document.addEventListener("touchstart", (e) => {
+    if (e.touches.length >= 2) add("multi-touch", `touches=${e.touches.length}`);
+  }, { capture: true, passive: true });
+  document.addEventListener("contextmenu", () => add("contextmenu"), true);
+  document.addEventListener("copy", () => add("copy"), true);
+
+  const SHOT_KEYS = new Set(["PrintScreen", "Snapshot"]);
+  const onKey = (e) => {
+    const mods = [e.metaKey && "Meta", e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift"].filter(Boolean).join("+");
+    const k = `${mods ? mods + "+" : ""}${e.key} (${e.code})`;
+    const mac = e.metaKey && e.shiftKey && ["3", "4", "5"].includes(e.key);
+    if (SHOT_KEYS.has(e.key) || mac) add("screenshot-key", `${e.type} ${k}`);
+    else if (e.type === "keydown" && (e.metaKey || e.ctrlKey || e.altKey || e.key === "Meta" || e.key === "OS")) add("key", k);
+  };
+  document.addEventListener("keydown", onKey, true);
+  document.addEventListener("keyup", onKey, true);
+
+  let selTimer = null;
+  document.addEventListener("selectionchange", () => {
+    clearTimeout(selTimer);
+    selTimer = setTimeout(() => {
+      const s = String(document.getSelection() || "");
+      if (s) add("selection", `${s.length} chars`);
+    }, 400);
+  });
+
+  // document.hasFocus() can change with no blur event sent; poll it.
+  let lastHasFocus = document.hasFocus();
+  // JS timers stop while the page is frozen; a long gap between ticks shows it.
+  let lastTick = performance.now();
+  setInterval(() => {
+    const now = performance.now();
+    const gap = now - lastTick;
+    lastTick = now;
+    if (gap > TIMER_STEP_MS + TIMER_GAP_MS) add("timers-paused", `${Math.round(gap)} ms`);
+    const hf = document.hasFocus();
+    if (hf !== lastHasFocus) {
+      lastHasFocus = hf;
+      add(`hasFocus:${hf}`);
+      if (!hf) scheduleLeave("hasFocus_poll"); else onReturn();
+    }
+    renderPill();
+    if (state.startedAt) $("timePill").textContent = `${((Date.now() - state.startedAt) / 1000).toFixed(1)} s`;
+  }, TIMER_STEP_MS);
+
+  // The page stops drawing frames when the browser stops showing it.
+  let lastFrame = performance.now();
+  const frame = (t) => {
+    const gap = t - lastFrame;
+    lastFrame = t;
+    if (gap > FRAME_GAP_MS) add("frames-paused", `${Math.round(gap)} ms (visibility=${document.visibilityState})`);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+
+  // Chrome only: whether something is drawn over the question.
+  try {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isVisible === undefined) return;
+        add(e.isVisible ? "visible-again" : "occluded", `ratio=${e.intersectionRatio.toFixed(2)}`);
+      }
+    }, { threshold: [0, 1], trackVisibility: true, delay: 100 });
+    io.observe($("question"));
+  } catch (_) { /* not supported */ }
+
+  // ---------- buttons ----------
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.style.display = "block";
+    clearTimeout(toast.h);
+    toast.h = setTimeout(() => { t.style.display = "none"; }, 1800);
+  }
+
+  function logText() {
+    const lines = [
+      "AITutor screen events test",
+      env(),
+      `started: ${state.startedAt ? new Date(state.startedAt).toISOString() : "-"}`,
+      `exam page would pause: ${state.pauses}`,
+      "",
+    ];
+    for (const r of state.rows) {
+      const rel = r.rel === null ? "" : `+${r.rel.toFixed(2)}s`;
+      lines.push(`${rel}\t${fmtClock(r.at)}\t${r.kind}${r.detail ? "\t" + r.detail : ""}`);
+    }
+    return lines.join("\n");
+  }
+
+  $("startBtn").addEventListener("click", () => {
+    state = { startedAt: Date.now(), rows: [], pauses: 0 };
+    onReturn();
+    lastHasFocus = document.hasFocus();
+    save();
+    renderAll();
+    add("START", `visibility=${document.visibilityState} hasFocus=${document.hasFocus()}`, "note");
+    renderPill();
+    toast("Recording. Now do the trick.");
+  });
+
+  $("noteBtn").addEventListener("click", () => {
+    // An in-page field, not prompt(): a dialog would take the focus and show up
+    // as a leave in the log.
+    const input = $("noteInput");
+    const text = input.value.trim();
+    if (text) add("NOTE", text, "note");
+    input.value = "";
+  });
+
+  $("copyBtn").addEventListener("click", async () => {
+    const text = logText();
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("Log copied");
+    } catch (_) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.append(ta);
+      ta.select();
+      const ok = document.execCommand && document.execCommand("copy");
+      ta.remove();
+      toast(ok ? "Log copied" : "Copy failed, use Share");
+    }
+  });
+
+  if (navigator.share) {
+    $("shareBtn").hidden = false;
+    $("shareBtn").addEventListener("click", () => {
+      navigator.share({ title: "Screen events log", text: logText() }).catch(() => {});
+    });
+  }
+
+  $("clearBtn").addEventListener("click", () => {
+    if (!confirm("Clear the log?")) return;
+    state = { startedAt: null, rows: [], pauses: 0 };
+    save();
+    renderAll();
+    renderPill();
+    $("timePill").textContent = "0.0 s";
+  });
+
+  // ---------- start ----------
+  $("env").textContent = env();
+  renderAll();
+  renderPill();
+  if (state.rows.length) add("page-loaded", "log restored from this browser", "note");
+})();
+</script>
+</body>
+</html>
