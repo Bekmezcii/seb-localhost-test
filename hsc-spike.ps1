@@ -3,7 +3,7 @@
 # Akis: 1) SEB klasorundeki programlarin imzalari  2) SEB'i deney .seb dosyasiyla acar,
 #        sen SEB'den cikinca  3) Chrome'da yardimcinin sayfasini acar  4) sonucu panoya kopyalar.
 #Requires -RunAsAdministrator
-param([int]$Minutes = 15)
+param([int]$Minutes = 15, [switch]$ChromeOnly)
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -11,7 +11,7 @@ $Port = 47321
 $Base = 'https://bekmezcii.github.io/seb-localhost-test'
 $Log = Join-Path $env:PUBLIC 'hsc-spike.txt'
 $SebFile = Join-Path $env:PUBLIC 'hsc-spike.seb'
-Set-Content -Path $Log -Value "HSC spike v1  $(Get-Date -Format s)  $env:COMPUTERNAME" -Encoding UTF8
+Set-Content -Path $Log -Value "HSC spike v2  $(Get-Date -Format s)  $env:COMPUTERNAME" -Encoding UTF8
 
 function Out-Log([string]$text) { Write-Host $text; Add-Content -Path $Log -Value $text -Encoding UTF8 }
 
@@ -96,7 +96,8 @@ function Watch-For([scriptblock]$until, [int]$seconds) {
     }
     return $false
 }
-function Seb-Running { [bool](Get-Process -Name 'SafeExamBrowser*' -ErrorAction SilentlyContinue) }
+# Yalniz SEB'in kendisi; SafeExamBrowser.Service hep calisan bir Windows servisidir, sayilmaz.
+function Seb-Running { [bool](Get-Process -Name 'SafeExamBrowser', 'SafeExamBrowser.Client' -ErrorAction SilentlyContinue) }
 
 try {
     # 0) Yardimci calisiyor mu
@@ -113,6 +114,7 @@ try {
     }
 
     # 2) SEB
+    if (-not $ChromeOnly) {
     Invoke-WebRequest "$Base/hsc-spike.seb?v=1" -UseBasicParsing -OutFile $SebFile
     $phase = 'SEB'
     Out-Log "`n== SEB aciliyor. Sinav cercevesinde hata/giris mesaji normal. 20-30 sn bekle, sonra SEB'den cik (sag alttaki cikis dugmesi ya da Ctrl+Q)."
@@ -120,6 +122,7 @@ try {
     if (-not (Watch-For { Seb-Running } 60)) { Out-Log 'SEB 60 sn icinde acilmadi.' }
     $null = Watch-For { -not (Seb-Running) } ($Minutes * 60)
     Out-Log "`n== SEB kapandi."
+    }
 
     # 3) Chrome
     $phase = 'Chrome'
