@@ -34,12 +34,18 @@
     <p class="status warn">iOS cihaz, SEB dışında</p>
     <p id="auto-msg">SEB uygulaması açılmaya çalışılıyor…</p>
     <a id="open-seb" class="big" href="#">SEB ile aç</a>
+    <a id="continue" class="sec" href="#">SEB olmadan devam et</a>
     <div id="fallback" class="hidden">
       <p>SEB açılmadı mı? Uygulama kurulu olmayabilir.</p>
       <a class="sec" href="https://apps.apple.com/app/safeexambrowser/id1155002964">App Store'dan SEB'i indir</a>
-      <a id="continue" class="sec" href="#">SEB olmadan devam et</a>
       <a id="retry" class="sec" href="#">SEB ile tekrar dene</a>
     </div>
+  </section>
+
+  <section id="s-denied" class="hidden">
+    <p class="status warn">⛔ SEB algılanmadı</p>
+    <p><strong>Bu sayfaya SEB olmadan yanıt veremem.</strong> İçerik yalnızca Safe Exam Browser içinde açılır.</p>
+    <a id="retry2" class="big" href="#">SEB ile aç</a>
   </section>
 
   <section id="s-nonios" class="hidden">
@@ -105,9 +111,10 @@
   $("continue").setAttribute("href", contUrl);
 
   if (noseb) {
-    // Kullanıcı bilerek SEB'siz devam etti: otomatik deneme yok, içerik açık.
-    $("auto-msg").textContent = "SEB olmadan devam ediliyor (otomatik deneme kapalı).";
-    show("fallback"); show("s-content");
+    // SEB'siz devam: sayfa kontrolü yapılır, SEB yoksa içerik verilmez.
+    $("s-ios").classList.add("hidden");
+    $("retry2").setAttribute("href", sebUrl);
+    show("s-denied");
     return;
   }
 
